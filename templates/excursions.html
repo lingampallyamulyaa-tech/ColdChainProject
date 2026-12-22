@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Excursion Detection Dashboard · Cold-Chain Guard</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+    <!-- Shared Top Header & Navigation -->
+    <header class="site-header">
+        <div class="container header-inner">
+            <a href="{{ url_for('home') }}" class="brand">
+                <div class="brand-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2L4 5v6c0 5.5 3.4 10.6 8 12 4.6-1.4 8-6.5 8-12V5l-8-3z"/>
+                        <path d="M12 7v10M8 9.5l8 5M16 9.5l-8 5"/>
+                    </svg>
+                </div>
+                <div class="brand-text">
+                    <span class="brand-name">ColdChain Guard</span>
+                    <span class="brand-subtitle">Excursion Detection &amp; Audit-Trail</span>
+                </div>
+            </a>
+
+            <nav class="main-nav" aria-label="Primary navigation">
+                <a href="{{ url_for('home') }}#overview" class="nav-link">Overview</a>
+                <a href="{{ url_for('shipments_page') }}" class="nav-link">Shipments</a>
+                <a href="{{ url_for('monitoring_page') }}" class="nav-link">Temperature</a>
+                <a href="{{ url_for('excursions_page') }}" class="nav-link active">Excursions</a>
+                <a href="{{ url_for('audit_page') }}" class="nav-link">Audit Trail</a>
+                <a href="{{ url_for('reports_page') }}" class="nav-link">Reports</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container main-content">
+
+        <!-- Page Title Banner -->
+        <section class="page-banner">
+            <div>
+                <span class="page-pill">Module 4 · Automatic High &amp; Low Excursion Detection</span>
+                <h1>Temperature Excursion Detection</h1>
+                <p class="page-description">
+                    Automatically compares every sensor reading against each shipment's permitted
+                    min/max range, tracks excursion duration, and logs when temperatures return to safety.
+                </p>
+            </div>
+            <div class="hero-actions">
+                <a href="{{ url_for('monitoring_page') }}" class="btn btn-primary">Live Monitoring</a>
+                <a href="{{ url_for('excursions_page', status=status_filter) }}" class="btn btn-secondary">Refresh Now</a>
+            </div>
+        </section>
+
+        <!-- Overall Live Warning Banner (Red if Active Excursion, Green if All Safe) -->
+        {% if summary.active_count > 0 %}
+            <div class="alert alert-error excursion-top-banner" role="alert">
+                <strong>⚠ Active Excursion Alert:</strong>
+                {{ summary.active_count }} shipment(s) currently have temperature outside the permitted range.
+                Review the active events below immediately.
+            </div>
+        {% else %}
+            <div class="alert alert-success excursion-top-banner" role="status">
+                <strong>✓ All Clear:</strong>
+                No active temperature excursions detected. Every monitored shipment is currently within its permitted range.
+            </div>
+        {% endif %}
+
+        <!-- Summary KPI Cards -->
+        <section class="section" aria-label="Excursion summary counts">
+            <div class="kpi-grid">
+                <article class="kpi-card {{ 'kpi-alert' if summary.active_count > 0 else 'kpi-safe' }}">
+                    <div class="kpi-label">Active Excursions</div>
+                    <div class="kpi-value">{{ summary.active_count }}</div>
+                    <div class="kpi-note">Currently outside range</div>
+                </article>
+
+                <article class="kpi-card kpi-safe">
+                    <div class="kpi-label">Resolved Excursions</div>
+                    <div class="kpi-value">{{ summary.resolved_count }}</div>
+                    <div class="kpi-note">Returned to safe range</div>
+                </article>
+
+                <article class="kpi-card kpi-alert">
+                    <div class="kpi-label">High-Temp Events</div>
+                    <div class="kpi-value">{{ summary.high_count }}</div>
+                    <div class="kpi-note">Above permitted maximum</div>
+                </article>
+
+                <article class="kpi-card kpi-info">
+                    <div class="kpi-label">Low-Temp Events</div>
+                    <div class="kpi-value">{{ summary.low_count }}</div>
+                    <div class="kpi-note">Below permitted minimum</div>
+                </article>
+            </div>
+        </section>
+
+        <!-- Live Status for EVERY Shipment -->
+        <section class="section" aria-labelledby="shipment-live-status-heading">
+            <div class="section-header">
+                <div>
+                    <h2 id="shipment-live-status-heading">Live Shipment Thermal Status</h2>
+                    <p class="section-subtitle">Real-time status for every shipment saved in your local database.</p>
+                </div>
+            </div>
+
+            <div class="card table-card">
+                {% if shipments_status %}
+                    <div class="table-wrapper">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Shipment ID</th>
+                                    <th>Medicine Name</th>
+                                    <th>Permitted Range</th>
+                                    <th>Latest Temp</th>
+                                    <th>Last Checked</th>
+                                    <th>Status</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in shipments_status %}
+                                <tr class="{{ 'row-excursion' if item.live_status == 'Excursion' else '' }}">
+                                    <td class="mono fw-semibold">{{ item.shipment_id }}</td>
+                                    <td>{{ item.medicine_name }}</td>
+                                    <td class="mono">{{ "%.1f"|format(item.min_temp) }}°C – {{ "%.1f"|format(item.max_temp) }}°C</td>
+                                    <td class="mono fw-semibold {{ 'text-danger' if item.live_status == 'Excursion' else '' }}">
+                                        {% if item.latest_temp is not none %}
+                                            {{ "%.1f"|format(item.latest_temp) }}°C
+                                        {% else %}
+                                            --
+                                        {% endif %}
+                                    </td>
+                                    <td class="mono">{{ item.last_recorded_at or "No readings yet" }}</td>
+                                    <td>
+                                        {% if item.live_status == 'Excursion' %}
+                                            <span class="status-badge status-excursion">
+                                                {{ item.active_excursion.excursion_type }} Excursion
+                                            </span>
+                                        {% elif item.live_status == 'Normal' %}
+                                            <span class="status-badge status-normal">Normal</span>
+                                        {% else %}
+                                            <span class="status-badge status-neutral">No Readings</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <a href="{{ url_for('monitoring_page', shipment_id=item.shipment_id) }}" class="table-link">
+                                            Monitor →
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="empty-state">
+                        <p class="empty-title">No shipments found</p>
+                        <p class="empty-subtitle">Add a shipment in Shipment Management to start automatic excursion detection.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </section>
+
+        <!-- Active & Resolved Excursion Events Table -->
+        <section class="section" aria-labelledby="excursion-events-heading">
+            <div class="section-header">
+                <div>
+                    <h2 id="excursion-events-heading">
+                        Active &amp; Resolved Excursion Events
+                        <span class="count-badge">{{ events | length }}</span>
+                    </h2>
+                    <p class="section-subtitle">
+                        All excursions are saved automatically in <code>coldchain.db</code> along with duration outside the safe range.
+                    </p>
+                </div>
+
+                <!-- Filter tabs -->
+                <div class="filter-tabs" role="tablist" aria-label="Filter excursion events">
+                    <a href="{{ url_for('excursions_page', status='all') }}" class="filter-tab {{ 'active' if status_filter == 'all' else '' }}">
+                        All ({{ summary.total_count }})
+                    </a>
+                    <a href="{{ url_for('excursions_page', status='active') }}" class="filter-tab {{ 'active' if status_filter == 'active' else '' }}">
+                        Active ({{ summary.active_count }})
+                    </a>
+                    <a href="{{ url_for('excursions_page', status='resolved') }}" class="filter-tab {{ 'active' if status_filter == 'resolved' else '' }}">
+                        Resolved ({{ summary.resolved_count }})
+                    </a>
+                </div>
+            </div>
+
+            <div class="card table-card">
+                {% if events %}
+                    <div class="table-wrapper">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Shipment ID</th>
+                                    <th>Medicine Name</th>
+                                    <th>Type</th>
+                                    <th>Actual / Peak Temp</th>
+                                    <th>Permitted Range</th>
+                                    <th>Started At</th>
+                                    <th>Resolved At</th>
+                                    <th>Duration</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for e in events %}
+                                <tr class="{{ 'row-excursion' if e.status == 'Active' else '' }}">
+                                    <td class="mono fw-semibold">{{ e.shipment_id }}</td>
+                                    <td>{{ e.medicine_name }}</td>
+                                    <td>
+                                        <span class="type-pill {{ 'type-high' if e.excursion_type == 'High' else 'type-low' }}">
+                                            {{ '▲ High' if e.excursion_type == 'High' else '▼ Low' }}
+                                        </span>
+                                    </td>
+                                    <td class="mono fw-semibold text-danger">
+                                        {{ "%.1f"|format(e.latest_temp) }}°C
+                                        {% if e.peak_temp != e.latest_temp %}
+                                            <span class="sub-temp">(peak {{ "%.1f"|format(e.peak_temp) }}°C)</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="mono">{{ "%.1f"|format(e.permitted_min) }}°C – {{ "%.1f"|format(e.permitted_max) }}°C</td>
+                                    <td class="mono">{{ e.started_at }}</td>
+                                    <td class="mono">{{ e.resolved_at or "Ongoing" }}</td>
+                                    <td class="mono fw-semibold">{{ e.duration_label }}</td>
+                                    <td>
+                                        <span class="status-badge {{ 'status-excursion' if e.status == 'Active' else 'status-normal' }}">
+                                            {{ e.status }}
+                                        </span>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="empty-state">
+                        <p class="empty-title">No {{ '' if status_filter == 'all' else status_filter }} excursion events recorded</p>
+                        <p class="empty-subtitle">
+                            Go to <a href="{{ url_for('monitoring_page') }}" class="table-link">Temperature Monitoring</a> and click
+                            <strong>Simulate Excursion</strong> or enter a high/low manual reading to test automatic detection.
+                        </p>
+                    </div>
+                {% endif %}
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="site-footer">
+        <div class="container footer-inner">
+            <p><strong>Cold-Chain Excursion Detection &amp; Regulatory Audit-Trail System</strong></p>
+            <p>Module 4: Automatic Excursion Detection · Saved in SQLite (<code>coldchain.db</code>).</p>
+        </div>
+    </footer>
+
+</body>
+</html>

@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Compliance Reports · Cold-Chain Guard</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+    <!-- Shared Top Header & Navigation -->
+    <header class="site-header">
+        <div class="container header-inner">
+            <a href="{{ url_for('home') }}" class="brand">
+                <div class="brand-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2L4 5v6c0 5.5 3.4 10.6 8 12 4.6-1.4 8-6.5 8-12V5l-8-3z"/>
+                        <path d="M12 7v10M8 9.5l8 5M16 9.5l-8 5"/>
+                    </svg>
+                </div>
+                <div class="brand-text">
+                    <span class="brand-name">ColdChain Guard</span>
+                    <span class="brand-subtitle">Excursion Detection &amp; Audit-Trail</span>
+                </div>
+            </a>
+
+            <nav class="main-nav" aria-label="Primary navigation">
+                <a href="{{ url_for('home') }}#overview" class="nav-link">Overview</a>
+                <a href="{{ url_for('shipments_page') }}" class="nav-link">Shipments</a>
+                <a href="{{ url_for('monitoring_page') }}" class="nav-link">Temperature</a>
+                <a href="{{ url_for('excursions_page') }}" class="nav-link">Excursions</a>
+                <a href="{{ url_for('audit_page') }}" class="nav-link">Audit Trail</a>
+                <a href="{{ url_for('reports_page') }}" class="nav-link active">Reports</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container main-content">
+
+        <!-- Page Title Banner -->
+        <section class="page-banner">
+            <div>
+                <span class="page-pill">Module 6 · Regulatory Compliance &amp; PDF Export</span>
+                <h1>Compliance Reports</h1>
+                <p class="page-description">
+                    Generate complete, audit-ready compliance reports per shipment with monitoring summaries,
+                    excursion durations, audit trail records, and downloadable PDF output.
+                </p>
+            </div>
+            {% if report %}
+                <a
+                    href="{{ url_for('download_compliance_report_pdf', shipment_id=report.shipment.shipment_id, start_date=filters.start_date, end_date=filters.end_date) }}"
+                    class="btn btn-primary"
+                >
+                    ↓ Download PDF Report
+                </a>
+            {% endif %}
+        </section>
+
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-stack" role="alert">
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        {% if not shipments %}
+            <section class="card empty-state">
+                <p class="empty-title">No shipments available for reporting</p>
+                <p class="empty-subtitle">Create a shipment first in <strong>Shipment Management</strong> to generate compliance reports.</p>
+                <div style="margin-top: 18px;">
+                    <a href="{{ url_for('shipments_page') }}" class="btn btn-primary">+ Add Shipment</a>
+                </div>
+            </section>
+        {% else %}
+
+            <!-- Report Selection & Date Range Filter -->
+            <section class="card filter-card" aria-label="Compliance report filters">
+                <form method="GET" action="{{ url_for('reports_page') }}" class="report-filter-form">
+                    <div class="form-group">
+                        <label for="report-shipment">Shipment</label>
+                        <select id="report-shipment" name="shipment_id" class="selector-input">
+                            {% for s in shipments %}
+                                <option
+                                    value="{{ s.shipment_id }}"
+                                    {% if filters.shipment_id == s.shipment_id %}selected{% endif %}
+                                >
+                                    {{ s.shipment_id }} — {{ s.medicine_name }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="report-start">From Date (optional)</label>
+                        <input type="date" id="report-start" name="start_date" value="{{ filters.start_date }}">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="report-end">To Date (optional)</label>
+                        <input type="date" id="report-end" name="end_date" value="{{ filters.end_date }}">
+                    </div>
+
+                    <div class="filter-actions">
+                        <button type="submit" class="btn btn-primary">Generate Report</button>
+                        <a href="{{ url_for('reports_page', shipment_id=filters.shipment_id) }}" class="btn btn-outline">All Dates</a>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Formatted Compliance Report Preview Sheet -->
+            <article class="card report-sheet" aria-label="Generated compliance report">
+
+                <!-- Report Header -->
+                <header class="report-sheet-header">
+                    <div>
+                        <p class="report-eyebrow">Official Cold-Chain Compliance Summary</p>
+                        <h2>{{ report.shipment.shipment_id }} — {{ report.shipment.medicine_name }}</h2>
+                        <p class="report-meta">
+                            Report Period: <strong>{{ report.date_range_label }}</strong> ·
+                            Generated: <span class="mono">{{ report.generated_at }}</span>
+                        </p>
+                    </div>
+                    <a
+                        href="{{ url_for('download_compliance_report_pdf', shipment_id=report.shipment.shipment_id, start_date=filters.start_date, end_date=filters.end_date) }}"
+                        class="btn btn-outline"
+                    >
+                        ↓ Download PDF
+                    </a>
+                </header>
+
+                <!-- Final Compliance Status Banner -->
+                <div class="compliance-banner {{ report.compliance.banner_class }}" role="status">
+                    <div>
+                        <span class="compliance-kicker">Final Shipment Compliance Status</span>
+                        <div class="compliance-label">{{ report.compliance.label }}</div>
+                        <p class="compliance-reason">{{ report.compliance.reason }}</p>
+                    </div>
+                </div>
+
+                <!-- 1. Shipment Information & Permitted Range -->
+                <section class="report-section">
+                    <h3>1. Shipment Details &amp; Permitted Temperature Limits</h3>
+                    <div class="report-info-grid">
+                        <div class="info-cell">
+                            <span class="info-label">Shipment ID</span>
+                            <span class="info-value mono">{{ report.shipment.shipment_id }}</span>
+                        </div>
+                        <div class="info-cell">
+                            <span class="info-label">Medicine Name</span>
+                            <span class="info-value">{{ report.shipment.medicine_name }}</span>
+                        </div>
+                        <div class="info-cell">
+                            <span class="info-label">Source Location</span>
+                            <span class="info-value">{{ report.shipment.source_location }}</span>
+                        </div>
+                        <div class="info-cell">
+                            <span class="info-label">Destination</span>
+                            <span class="info-value">{{ report.shipment.destination }}</span>
+                        </div>
+                        <div class="info-cell">
+                            <span class="info-label">Dispatch Date</span>
+                            <span class="info-value mono">{{ report.shipment.dispatch_date }}</span>
+                        </div>
+                        <div class="info-cell">
+                            <span class="info-label">Expected Delivery</span>
+                            <span class="info-value mono">{{ report.shipment.expected_delivery_date }}</span>
+                        </div>
+                        <div class="info-cell">
+                            <span class="info-label">Permitted Min Temp</span>
+                            <span class="info-value mono">{{ "%.1f"|format(report.shipment.min_temp) }}°C</span>
+                        </div>
+                        <div class="info-cell">
+                            <span class="info-label">Permitted Max Temp</span>
+                            <span class="info-value mono">{{ "%.1f"|format(report.shipment.max_temp) }}°C</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 2. Monitoring Summary -->
+                <section class="report-section">
+                    <h3>2. Temperature &amp; Humidity Monitoring Summary</h3>
+                    <div class="kpi-grid report-kpi-grid">
+                        <div class="summary-stat">
+                            <span class="info-label">Total Readings</span>
+                            <span class="stat-number">{{ report.monitoring.total_readings }}</span>
+                            <span class="stat-sub">{{ report.monitoring.safe_readings }} safe · {{ report.monitoring.excursion_readings }} excursion</span>
+                        </div>
+
+                        <div class="summary-stat">
+                            <span class="info-label">Temperature (Min / Avg / Max)</span>
+                            {% if report.monitoring.total_readings > 0 %}
+                                <span class="stat-number stat-number-sm mono">
+                                    {{ "%.1f"|format(report.monitoring.min_temp) }}° /
+                                    {{ "%.1f"|format(report.monitoring.avg_temp) }}° /
+                                    {{ "%.1f"|format(report.monitoring.max_temp) }}°C
+                                </span>
+                            {% else %}
+                                <span class="stat-number stat-number-sm">No data</span>
+                            {% endif %}
+                            <span class="stat-sub">Permitted: {{ "%.1f"|format(report.shipment.min_temp) }}°C – {{ "%.1f"|format(report.shipment.max_temp) }}°C</span>
+                        </div>
+
+                        <div class="summary-stat">
+                            <span class="info-label">Humidity (Min / Avg / Max)</span>
+                            {% if report.monitoring.total_readings > 0 %}
+                                <span class="stat-number stat-number-sm mono">
+                                    {{ "%.1f"|format(report.monitoring.min_humidity) }}% /
+                                    {{ "%.1f"|format(report.monitoring.avg_humidity) }}% /
+                                    {{ "%.1f"|format(report.monitoring.max_humidity) }}%
+                                </span>
+                            {% else %}
+                                <span class="stat-number stat-number-sm">No data</span>
+                            {% endif %}
+                            <span class="stat-sub">Relative humidity (RH)</span>
+                        </div>
+
+                        <div class="summary-stat">
+                            <span class="info-label">Total Time Outside Range</span>
+                            <span class="stat-number stat-number-sm mono">{{ report.excursion_summary.total_duration_label }}</span>
+                            <span class="stat-sub">{{ report.excursion_summary.total }} event(s) logged</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 3. Detected Excursions -->
+                <section class="report-section">
+                    <h3>3. Detected Excursions &amp; Duration</h3>
+                    {% if report.excursions %}
+                        <div class="table-wrapper report-table-wrap">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Type</th>
+                                        <th>Start / Peak Temp</th>
+                                        <th>Started At</th>
+                                        <th>Resolved At</th>
+                                        <th>Duration</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for e in report.excursions %}
+                                    <tr class="{{ 'row-excursion' if e.status == 'Active' else '' }}">
+                                        <td>
+                                            <span class="type-pill {{ 'type-high' if e.excursion_type == 'High' else 'type-low' }}">
+                                                {{ '▲ High' if e.excursion_type == 'High' else '▼ Low' }}
+                                            </span>
+                                        </td>
+                                        <td class="mono fw-semibold text-danger">
+                                            {{ "%.1f"|format(e.start_temp) }}°C / {{ "%.1f"|format(e.peak_temp) }}°C
+                                        </td>
+                                        <td class="mono">{{ e.started_at }}</td>
+                                        <td class="mono">{{ e.resolved_at or "Ongoing" }}</td>
+                                        <td class="mono fw-semibold">{{ e.duration_label }}</td>
+                                        <td>
+                                            <span class="status-badge {{ 'status-excursion' if e.status == 'Active' else 'status-normal' }}">
+                                                {{ e.status }}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <p class="report-empty-note">No temperature excursions detected for this shipment in the selected date range.</p>
+                    {% endif %}
+                </section>
+
+                <!-- 4. Relevant Audit Trail Records -->
+                <section class="report-section">
+                    <h3>4. Relevant Audit Trail Records ({{ report.audit_records | length }})</h3>
+                    {% if report.audit_records %}
+                        <div class="table-wrapper report-table-wrap">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>#</th>
+                                        <th>Date</th>
+                                        <th>Time</th>
+                                        <th>Event Type</th>
+                                        <th>Description</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for log in report.audit_records %}
+                                    <tr>
+                                        <td class="mono text-light">{{ log.id }}</td>
+                                        <td class="mono">{{ log.event_date }}</td>
+                                        <td class="mono">{{ log.event_time }}</td>
+                                        <td>
+                                            <span class="status-badge status-neutral">
+                                                {{ report.event_labels.get(log.event_type, log.event_type) }}
+                                            </span>
+                                        </td>
+                                        <td class="audit-desc">{{ log.description }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <p class="report-empty-note">No audit trail records found for this shipment in the selected date range.</p>
+                    {% endif %}
+                </section>
+
+            </article>
+        {% endif %}
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="site-footer">
+        <div class="container footer-inner">
+            <p><strong>Cold-Chain Excursion Detection &amp; Regulatory Audit-Trail System</strong></p>
+            <p>Module 6: Compliance Report Generation · PDF export powered by ReportLab.</p>
+        </div>
+    </footer>
+
+</body>
+</html>

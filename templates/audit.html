@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Regulatory Audit Trail · Cold-Chain Guard</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+    <!-- Shared Top Header & Navigation -->
+    <header class="site-header">
+        <div class="container header-inner">
+            <a href="{{ url_for('home') }}" class="brand">
+                <div class="brand-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2L4 5v6c0 5.5 3.4 10.6 8 12 4.6-1.4 8-6.5 8-12V5l-8-3z"/>
+                        <path d="M12 7v10M8 9.5l8 5M16 9.5l-8 5"/>
+                    </svg>
+                </div>
+                <div class="brand-text">
+                    <span class="brand-name">ColdChain Guard</span>
+                    <span class="brand-subtitle">Excursion Detection &amp; Audit-Trail</span>
+                </div>
+            </a>
+
+            <nav class="main-nav" aria-label="Primary navigation">
+                <a href="{{ url_for('home') }}#overview" class="nav-link">Overview</a>
+                <a href="{{ url_for('shipments_page') }}" class="nav-link">Shipments</a>
+                <a href="{{ url_for('monitoring_page') }}" class="nav-link">Temperature</a>
+                <a href="{{ url_for('excursions_page') }}" class="nav-link">Excursions</a>
+                <a href="{{ url_for('audit_page') }}" class="nav-link active">Audit Trail</a>
+                <a href="{{ url_for('reports_page') }}" class="nav-link">Reports</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container main-content">
+
+        <!-- Page Title Banner -->
+        <section class="page-banner">
+            <div>
+                <span class="page-pill">Module 5 · Permanent &amp; Read-Only Log</span>
+                <h1>Regulatory Audit Trail</h1>
+                <p class="page-description">
+                    A chronological, permanent record of shipment creations, status updates,
+                    monitoring events, excursions, and recoveries stored in <code>coldchain.db</code>.
+                </p>
+            </div>
+            <div class="hero-actions">
+                <span class="readonly-pill">🔒 Append-Only (Read-Only)</span>
+            </div>
+        </section>
+
+        <!-- Compliance Notice -->
+        <div class="alert audit-notice" role="note">
+            <strong>Regulatory Integrity:</strong> Audit records cannot be edited or deleted through this interface
+            and are protected at the database level with SQLite immutability triggers.
+        </div>
+
+        <!-- Summary KPI Cards -->
+        <section class="section" aria-label="Audit trail summary">
+            <div class="kpi-grid">
+                <article class="kpi-card">
+                    <div class="kpi-label">Total Audit Records</div>
+                    <div class="kpi-value">{{ summary.total }}</div>
+                    <div class="kpi-note">Permanently stored</div>
+                </article>
+
+                <article class="kpi-card kpi-info">
+                    <div class="kpi-label">Shipment Events</div>
+                    <div class="kpi-value">{{ summary.shipments }}</div>
+                    <div class="kpi-note">Creations &amp; status updates</div>
+                </article>
+
+                <article class="kpi-card kpi-safe">
+                    <div class="kpi-label">Monitoring Events</div>
+                    <div class="kpi-value">{{ summary.readings }}</div>
+                    <div class="kpi-note">Temp &amp; humidity logs</div>
+                </article>
+
+                <article class="kpi-card kpi-alert">
+                    <div class="kpi-label">Excursion &amp; Recovery</div>
+                    <div class="kpi-value">{{ summary.excursions }}</div>
+                    <div class="kpi-note">High, Low &amp; Resolved</div>
+                </article>
+            </div>
+        </section>
+
+        <!-- Search & Filter Bar -->
+        <section class="card filter-card" aria-label="Search and filter audit records">
+            <form method="GET" action="{{ url_for('audit_page') }}" class="audit-filter-form">
+                <div class="form-group">
+                    <label for="filter-search">Search (ID or Description)</label>
+                    <input
+                        type="text"
+                        id="filter-search"
+                        name="q"
+                        placeholder="e.g., Covaxin, 11.2, resolved..."
+                        value="{{ filters.q }}"
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="filter-shipment">Shipment ID</label>
+                    <select id="filter-shipment" name="shipment_id" class="selector-input">
+                        <option value="">All Shipments</option>
+                        {% for sid in shipment_ids %}
+                            <option value="{{ sid }}" {% if filters.shipment_id == sid %}selected{% endif %}>
+                                {{ sid }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="filter-event-type">Event Type</label>
+                    <select id="filter-event-type" name="event_type" class="selector-input">
+                        <option value="">All Event Types</option>
+                        {% for code, label in event_types %}
+                            <option value="{{ code }}" {% if filters.event_type == code %}selected{% endif %}>
+                                {{ label }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="filter-order">Order</label>
+                    <select id="filter-order" name="order" class="selector-input">
+                        <option value="asc" {% if filters.order == 'asc' %}selected{% endif %}>Chronological (Oldest First)</option>
+                        <option value="desc" {% if filters.order == 'desc' %}selected{% endif %}>Newest First</option>
+                    </select>
+                </div>
+
+                <div class="filter-actions">
+                    <button type="submit" class="btn btn-primary">Apply Filters</button>
+                    <a href="{{ url_for('audit_page') }}" class="btn btn-outline">Reset</a>
+                </div>
+            </form>
+        </section>
+
+        <!-- Audit Records Table -->
+        <section class="section" aria-labelledby="audit-table-heading">
+            <div class="section-header">
+                <div>
+                    <h2 id="audit-table-heading">
+                        Audit Log Records
+                        <span class="count-badge">{{ logs | length }}</span>
+                    </h2>
+                    <p class="section-subtitle">
+                        Showing {{ 'chronological order (oldest → newest)' if filters.order == 'asc' else 'reverse chronological order (newest → oldest)' }}.
+                    </p>
+                </div>
+            </div>
+
+            <div class="card table-card">
+                {% if logs %}
+                    <div class="table-wrapper">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Date</th>
+                                    <th>Time</th>
+                                    <th>Shipment ID</th>
+                                    <th>Event Type</th>
+                                    <th>Event Description</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for log in logs %}
+                                <tr class="{{ 'row-excursion' if log.event_type in ('EXCURSION_HIGH', 'EXCURSION_LOW') else '' }}">
+                                    <td class="mono text-light">{{ log.id }}</td>
+                                    <td class="mono">{{ log.event_date }}</td>
+                                    <td class="mono">{{ log.event_time }}</td>
+                                    <td class="mono fw-semibold">{{ log.shipment_id }}</td>
+                                    <td>
+                                        {% if log.event_type == 'EXCURSION_HIGH' %}
+                                            <span class="status-badge status-excursion">{{ event_labels.get(log.event_type, log.event_type) }}</span>
+                                        {% elif log.event_type == 'EXCURSION_LOW' %}
+                                            <span class="type-pill type-low">{{ event_labels.get(log.event_type, log.event_type) }}</span>
+                                        {% elif log.event_type == 'EXCURSION_RESOLVED' %}
+                                            <span class="status-badge status-normal">{{ event_labels.get(log.event_type, log.event_type) }}</span>
+                                        {% elif log.event_type == 'SHIPMENT_CREATED' %}
+                                            <span class="type-pill type-created">{{ event_labels.get(log.event_type, log.event_type) }}</span>
+                                        {% elif log.event_type == 'SHIPMENT_UPDATED' %}
+                                            <span class="status-badge status-warning">{{ event_labels.get(log.event_type, log.event_type) }}</span>
+                                        {% else %}
+                                            <span class="status-badge status-neutral">{{ event_labels.get(log.event_type, log.event_type) }}</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="audit-desc">{{ log.description }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="empty-state">
+                        <p class="empty-title">No matching audit records found</p>
+                        <p class="empty-subtitle">Try clearing your filters or search query to view the full audit trail.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="site-footer">
+        <div class="container footer-inner">
+            <p><strong>Cold-Chain Excursion Detection &amp; Regulatory Audit-Trail System</strong></p>
+            <p>Module 5: Audit Trail Management · Permanent, immutable log in SQLite.</p>
+        </div>
+    </footer>
+
+</body>
+</html>

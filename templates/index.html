@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cold-Chain Excursion Detection &amp; Audit-Trail System</title>
+
+    <!-- Flask's url_for automatically builds the correct link to static/style.css -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+    <!-- =========================================================
+         1 & 2. TOP HEADER: PROJECT TITLE + NAVIGATION MENU
+         ========================================================= -->
+    <header class="site-header">
+        <div class="container header-inner">
+            <!-- Brand / Project Title -->
+            <a href="#overview" class="brand">
+                <div class="brand-icon" aria-hidden="true">
+                    <!-- Simple inline SVG shield + snowflake icon -->
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2L4 5v6c0 5.5 3.4 10.6 8 12 4.6-1.4 8-6.5 8-12V5l-8-3z"/>
+                        <path d="M12 7v10M8 9.5l8 5M16 9.5l-8 5"/>
+                    </svg>
+                </div>
+                <div class="brand-text">
+                    <span class="brand-name">ColdChain Guard</span>
+                    <span class="brand-subtitle">Excursion Detection &amp; Audit-Trail</span>
+                </div>
+            </a>
+
+            <!-- Navigation Menu -->
+            <nav class="main-nav" aria-label="Primary navigation">
+                <a href="#overview" class="nav-link active">Overview</a>
+                <a href="{{ url_for('shipments_page') }}" class="nav-link">Shipments</a>
+                <a href="{{ url_for('monitoring_page') }}" class="nav-link">Temperature</a>
+                <a href="{{ url_for('excursions_page') }}" class="nav-link">Excursions</a>
+                <a href="{{ url_for('audit_page') }}" class="nav-link">Audit Trail</a>
+                <a href="{{ url_for('reports_page') }}" class="nav-link">Reports</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container main-content">
+
+        <!-- =========================================================
+             HERO BANNER (Full Project Title & Intro)
+             ========================================================= -->
+        <section class="hero" aria-labelledby="project-title">
+            <div class="hero-content">
+                <span class="hero-pill">Phase 1 · Homepage Prototype</span>
+                <h1 id="project-title">
+                    Cold-Chain Excursion Detection and Regulatory Audit-Trail System
+                </h1>
+                <p class="hero-description">
+                    Monitor temperature-sensitive shipments in real time, detect unsafe thermal
+                    excursions early, and maintain a tamper-evident regulatory audit trail.
+                </p>
+                <div class="hero-actions">
+                    <a href="{{ url_for('shipments_page') }}" class="btn btn-primary">View Shipments</a>
+                    <a href="{{ url_for('monitoring_page') }}" class="btn btn-secondary">Check Temperatures</a>
+                </div>
+            </div>
+            <div class="hero-badge-card">
+                <div class="badge-label">Standard Safe Range</div>
+                <div class="badge-value">2°C – 8°C</div>
+                <div class="badge-meta">WHO / Pharma Cold-Chain Guideline</div>
+                <div class="badge-status">
+                    <span class="dot dot-live"></span> Sample Data Preview
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             3. DASHBOARD OVERVIEW SECTION
+             ========================================================= -->
+        <section id="overview" class="section">
+            <div class="section-header">
+                <div>
+                    <h2>Dashboard Overview</h2>
+                    <p class="section-subtitle">A quick summary of current cold-chain operations and compliance status.</p>
+                </div>
+            </div>
+
+            <div class="kpi-grid">
+                <article class="kpi-card">
+                    <div class="kpi-label">Active Shipments</div>
+                    <div class="kpi-value">{{ overview.active_shipments }}</div>
+                    <div class="kpi-note">Currently in transit</div>
+                </article>
+
+                <article class="kpi-card kpi-safe">
+                    <div class="kpi-label">Within Safe Range</div>
+                    <div class="kpi-value">{{ overview.within_range }}</div>
+                    <div class="kpi-note">Holding steady at 2°C – 8°C</div>
+                </article>
+
+                <article class="kpi-card kpi-alert">
+                    <div class="kpi-label">Excursions Detected</div>
+                    <div class="kpi-value">{{ overview.excursions_detected }}</div>
+                    <div class="kpi-note">Require review &amp; action</div>
+                </article>
+
+                <article class="kpi-card kpi-info">
+                    <div class="kpi-label">Audit Events Logged</div>
+                    <div class="kpi-value">{{ overview.audit_events }}</div>
+                    <div class="kpi-note">Sample preview count</div>
+                </article>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             4. SHIPMENT MANAGEMENT SECTION
+             ========================================================= -->
+        <section id="shipments" class="section">
+            <div class="section-header">
+                <div>
+                    <h2>Shipment Management</h2>
+                    <p class="section-subtitle">Track active pharmaceutical and biologics shipments and their thermal status.</p>
+                </div>
+                <a href="{{ url_for('shipments_page') }}" class="btn btn-primary">
+                    + Add / Manage Shipments
+                </a>
+            </div>
+
+            <div class="card table-card">
+                <div class="table-wrapper">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Shipment ID</th>
+                                <th>Product / Cargo</th>
+                                <th>Route</th>
+                                <th>Target Range</th>
+                                <th>Current Temp</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Jinja loop: repeats one table row per shipment from app.py -->
+                            {% for shipment in shipments %}
+                            <tr>
+                                <td class="mono fw-semibold">{{ shipment.id }}</td>
+                                <td>{{ shipment.product }}</td>
+                                <td>{{ shipment.route }}</td>
+                                <td class="mono">{{ shipment.target_range }}</td>
+                                <td class="mono fw-semibold">{{ shipment.current_temp }}</td>
+                                <td>
+                                    <span class="status-badge {{ shipment.status_class }}">
+                                        {{ shipment.status }}
+                                    </span>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             5. TEMPERATURE MONITORING SECTION
+             ========================================================= -->
+        <section id="temperature" class="section">
+            <div class="section-header">
+                <div>
+                    <h2>Temperature Monitoring</h2>
+                    <p class="section-subtitle">Sample sensor log for shipment <span class="mono">SHP-1002</span> (Sensor <span class="mono">SNS-04</span>) showing excursion spikes above 8°C.</p>
+                </div>
+                <div class="legend">
+                    <span class="legend-item"><span class="swatch swatch-normal"></span> Normal</span>
+                    <span class="legend-item"><span class="swatch swatch-excursion"></span> Excursion</span>
+                    <span class="legend-item"><span class="swatch swatch-band"></span> Safe Zone (2–8°C)</span>
+                </div>
+            </div>
+
+            <div class="monitor-grid">
+                <!-- Left: Pure CSS Bar Chart (Scale: 0°C to 12°C) -->
+                <div class="card chart-card">
+                    <h3 class="card-title">Temperature Profile (0°C – 12°C Scale)</h3>
+                    <div class="chart-area">
+                        <!-- Y-axis guide labels -->
+                        <div class="y-axis" aria-hidden="true">
+                            <span>12°C</span>
+                            <span>8°C</span>
+                            <span>4°C</span>
+                            <span>0°C</span>
+                        </div>
+
+                        <!-- Plot area with shaded safe zone (2°C to 8°C) -->
+                        <div class="chart-plot">
+                            <div class="safe-zone-band" title="Safe Range: 2°C to 8°C"></div>
+
+                            <div class="bars-row">
+                                {% for reading in readings %}
+                                <!-- Bar height is calculated from the 0°C to 12°C scale -->
+                                <div class="bar-column">
+                                    <span class="bar-value {{ 'text-danger' if reading.status == 'Excursion' else '' }}">
+                                        {{ reading.temp }}°
+                                    </span>
+                                    <div class="bar-track">
+                                        <div
+                                            class="bar-fill {{ 'bar-excursion' if reading.status == 'Excursion' else 'bar-normal' }}"
+                                            style="height: {{ (reading.temp / 12 * 100) | round(1) }}%;"
+                                            title="{{ reading.time }} — {{ reading.temp }}°C ({{ reading.status }})"
+                                        ></div>
+                                    </div>
+                                    <span class="bar-label">{{ reading.time }}</span>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Recent Readings Summary List -->
+                <div class="card readings-card">
+                    <h3 class="card-title">Recent Sensor Readings</h3>
+                    <ul class="readings-list">
+                        {% for reading in readings | reverse %}
+                        <li class="reading-item">
+                            <div>
+                                <div class="reading-time mono">{{ reading.time }} · {{ reading.sensor }}</div>
+                                <div class="reading-sub">Shipment {{ reading.shipment }}</div>
+                            </div>
+                            <div class="reading-right">
+                                <span class="reading-temp mono {{ 'text-danger' if reading.status == 'Excursion' else '' }}">
+                                    {{ reading.temp }}°C
+                                </span>
+                                <span class="status-badge {{ 'status-excursion' if reading.status == 'Excursion' else 'status-normal' }}">
+                                    {{ reading.status }}
+                                </span>
+                            </div>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="site-footer">
+        <div class="container footer-inner">
+            <p><strong>Cold-Chain Excursion Detection &amp; Regulatory Audit-Trail System</strong></p>
+            <p>Phase 1 Homepage · Built with Python Flask, HTML &amp; CSS · Displaying sample placeholder data.</p>
+        </div>
+    </footer>
+
+</body>
+</html>

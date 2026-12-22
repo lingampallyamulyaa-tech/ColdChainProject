@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Temperature &amp; Humidity Monitoring · Cold-Chain Guard</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+    <!-- Shared Top Header & Navigation -->
+    <header class="site-header">
+        <div class="container header-inner">
+            <a href="{{ url_for('home') }}" class="brand">
+                <div class="brand-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2L4 5v6c0 5.5 3.4 10.6 8 12 4.6-1.4 8-6.5 8-12V5l-8-3z"/>
+                        <path d="M12 7v10M8 9.5l8 5M16 9.5l-8 5"/>
+                    </svg>
+                </div>
+                <div class="brand-text">
+                    <span class="brand-name">ColdChain Guard</span>
+                    <span class="brand-subtitle">Excursion Detection &amp; Audit-Trail</span>
+                </div>
+            </a>
+
+            <nav class="main-nav" aria-label="Primary navigation">
+                <a href="{{ url_for('home') }}#overview" class="nav-link">Overview</a>
+                <a href="{{ url_for('shipments_page') }}" class="nav-link">Shipments</a>
+                <a href="{{ url_for('monitoring_page') }}" class="nav-link active">Temperature</a>
+                <a href="{{ url_for('excursions_page') }}" class="nav-link">Excursions</a>
+                <a href="{{ url_for('audit_page') }}" class="nav-link">Audit Trail</a>
+                <a href="{{ url_for('reports_page') }}" class="nav-link">Reports</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container main-content">
+
+        <!-- Page Title Banner -->
+        <section class="page-banner">
+            <div>
+                <span class="page-pill">Module 3 · Simulated Live Sensors (5s Interval)</span>
+                <h1>Temperature &amp; Humidity Monitoring</h1>
+                <p class="page-description">
+                    Monitor simulated live sensor readings for any saved shipment, visualize history
+                    with line charts, and test both Safe and Excursion alerts on demand.
+                </p>
+            </div>
+            <a href="{{ url_for('home') }}" class="btn btn-secondary">← Back to Homepage</a>
+        </section>
+
+        {% if not shipments %}
+            <!-- Friendly Empty State when no shipments exist yet -->
+            <section class="card empty-state">
+                <p class="empty-title">No shipments available to monitor yet</p>
+                <p class="empty-subtitle">
+                    Create a shipment first in <strong>Shipment Management</strong>, then return here to monitor its temperature and humidity.
+                </p>
+                <div style="margin-top: 18px;">
+                    <a href="{{ url_for('shipments_page') }}" class="btn btn-primary">+ Add Your First Shipment</a>
+                </div>
+            </section>
+        {% else %}
+
+            <!-- Shipment Selector + Active Shipment Details -->
+            <section class="card monitor-toolbar" aria-label="Shipment selection and simulation controls">
+                <form method="GET" action="{{ url_for('monitoring_page') }}" class="selector-form">
+                    <label for="shipment-select" class="selector-label">Select Shipment to Monitor</label>
+                    <select id="shipment-select" name="shipment_id" class="selector-input" onchange="this.form.submit()">
+                        {% for s in shipments %}
+                            <option
+                                value="{{ s.shipment_id }}"
+                                {% if selected_shipment and s.shipment_id == selected_shipment.shipment_id %}selected{% endif %}
+                            >
+                                {{ s.shipment_id }} — {{ s.medicine_name }} ({{ "%.1f"|format(s.min_temp) }}°C to {{ "%.1f"|format(s.max_temp) }}°C)
+                            </option>
+                        {% endfor %}
+                    </select>
+                </form>
+
+                <div class="simulation-controls">
+                    <span id="live-indicator" class="live-pill">
+                        <span class="dot dot-live"></span> Auto: Every 5s
+                    </span>
+                    <button type="button" id="toggle-auto-btn" class="btn btn-outline">Pause Auto</button>
+                    <button type="button" id="sim-safe-btn" class="btn btn-primary">Simulate Safe</button>
+                    <button type="button" id="sim-excursion-btn" class="btn btn-danger">Simulate Excursion</button>
+                </div>
+            </section>
+
+            <!-- Active Shipment Info + Live Current Readings -->
+            <section class="kpi-grid monitor-kpis" aria-label="Current shipment readings">
+                <article class="kpi-card">
+                    <div class="kpi-label">Monitoring Shipment</div>
+                    <div class="kpi-value kpi-value-sm mono">{{ selected_shipment.shipment_id }}</div>
+                    <div class="kpi-note">{{ selected_shipment.medicine_name }}</div>
+                </article>
+
+                <article id="temp-kpi-card" class="kpi-card kpi-safe">
+                    <div class="kpi-label">Current Temperature</div>
+                    <div id="current-temp-value" class="kpi-value">--°C</div>
+                    <div class="kpi-note">
+                        Safe band: <span class="mono">{{ "%.1f"|format(selected_shipment.min_temp) }}°C – {{ "%.1f"|format(selected_shipment.max_temp) }}°C</span>
+                    </div>
+                </article>
+
+                <article class="kpi-card kpi-info">
+                    <div class="kpi-label">Current Humidity</div>
+                    <div id="current-humidity-value" class="kpi-value">--%</div>
+                    <div class="kpi-note">Relative humidity (RH)</div>
+                </article>
+
+                <article id="status-kpi-card" class="kpi-card">
+                    <div class="kpi-label">Thermal Status</div>
+                    <div class="status-kpi-wrap">
+                        <span id="current-status-badge" class="status-badge status-normal">Waiting...</span>
+                    </div>
+                    <div id="last-updated-note" class="kpi-note">No reading recorded yet</div>
+                </article>
+            </section>
+
+            <!-- Active Excursion Alert Banner (shown automatically when out of range) -->
+            <div
+                id="active-excursion-banner"
+                class="alert alert-error monitor-feedback"
+                role="alert"
+                {% if not active_excursion %}hidden{% endif %}
+            >
+                {% if active_excursion %}
+                    <strong>⚠ {{ active_excursion.excursion_type }}-Temperature Excursion Active:</strong>
+                    Latest {{ "%.1f"|format(active_excursion.latest_temp) }}°C (permitted
+                    {{ "%.1f"|format(active_excursion.permitted_min) }}°C – {{ "%.1f"|format(active_excursion.permitted_max) }}°C) ·
+                    Duration: {{ active_excursion.duration_label }}.
+                    <a href="{{ url_for('excursions_page') }}" class="table-link-alert">View Excursion Log →</a>
+                {% endif %}
+            </div>
+
+            <!-- Status / Feedback Banner -->
+            <div id="monitor-feedback" class="alert monitor-feedback" hidden role="status" aria-live="polite"></div>
+
+            <!-- Line Charts Grid -->
+            <section class="charts-grid" aria-label="Sensor history line charts">
+                <div class="card chart-panel">
+                    <div class="chart-panel-header">
+                        <div>
+                            <h2>Temperature History</h2>
+                            <p class="section-subtitle">
+                                Line chart with shaded safe zone ({{ "%.1f"|format(selected_shipment.min_temp) }}°C – {{ "%.1f"|format(selected_shipment.max_temp) }}°C)
+                            </p>
+                        </div>
+                        <div class="legend">
+                            <span class="legend-item"><span class="swatch swatch-normal"></span> Temp (°C)</span>
+                            <span class="legend-item"><span class="swatch swatch-excursion"></span> Excursion</span>
+                        </div>
+                    </div>
+                    <div id="temp-chart-container" class="svg-chart-wrap" aria-label="Temperature history line chart"></div>
+                </div>
+
+                <div class="card chart-panel">
+                    <div class="chart-panel-header">
+                        <div>
+                            <h2>Humidity History</h2>
+                            <p class="section-subtitle">Relative humidity (%) recorded every 5 seconds</p>
+                        </div>
+                        <div class="legend">
+                            <span class="legend-item"><span class="swatch swatch-teal"></span> Humidity (%)</span>
+                        </div>
+                    </div>
+                    <div id="humidity-chart-container" class="svg-chart-wrap" aria-label="Humidity history line chart"></div>
+                </div>
+            </section>
+
+            <!-- Manual Test Input Card -->
+            <section class="section" aria-labelledby="manual-test-heading">
+                <div class="section-header">
+                    <div>
+                        <h2 id="manual-test-heading">Quick Manual Test Reading</h2>
+                        <p class="section-subtitle">
+                            Enter custom temperature and humidity values to immediately test Safe or Excursion detection and save to SQLite.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="card form-card">
+                    <form id="manual-reading-form" class="manual-form">
+                        <div class="form-group">
+                            <label for="manual-temp">Test Temperature (°C)</label>
+                            <input type="number" step="0.1" id="manual-temp" placeholder="e.g., 5.2 or 12.5" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="manual-humidity">Test Humidity (%)</label>
+                            <input type="number" step="0.1" min="0" max="100" id="manual-humidity" value="52.0" required>
+                        </div>
+
+                        <div class="manual-btn-wrap">
+                            <button type="submit" class="btn btn-primary">Record Manual Reading</button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+            <!-- Saved Readings History Table -->
+            <section class="section" aria-labelledby="history-table-heading">
+                <div class="section-header">
+                    <div>
+                        <h2 id="history-table-heading">
+                            Saved Reading History
+                            <span id="readings-count-badge" class="count-badge">{{ initial_readings | length }}</span>
+                        </h2>
+                        <p class="section-subtitle">Latest 30 readings loaded from <code>coldchain.db</code> (newest at top).</p>
+                    </div>
+                </div>
+
+                <div class="card table-card">
+                    <div class="table-wrapper">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Recorded Time</th>
+                                    <th>Temperature</th>
+                                    <th>Humidity</th>
+                                    <th>Source</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="readings-table-body"></tbody>
+                        </table>
+                    </div>
+                    <div id="readings-empty-state" class="empty-state" hidden>
+                        <p class="empty-title">No readings yet for {{ selected_shipment.shipment_id }}</p>
+                        <p class="empty-subtitle">Auto-simulation will add the first reading within 5 seconds, or click a button above.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Embed initial shipment config and readings cleanly for monitoring.js -->
+            <script id="monitoring-bootstrap" type="application/json">
+                {{ {
+                    "shipment": {
+                        "shipment_id": selected_shipment.shipment_id,
+                        "medicine_name": selected_shipment.medicine_name,
+                        "min_temp": selected_shipment.min_temp,
+                        "max_temp": selected_shipment.max_temp
+                    },
+                    "readings": initial_readings,
+                    "active_excursion": active_excursion
+                } | tojson }}
+            </script>
+            <script src="{{ url_for('static', filename='monitoring.js') }}"></script>
+        {% endif %}
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="site-footer">
+        <div class="container footer-inner">
+            <p><strong>Cold-Chain Excursion Detection &amp; Regulatory Audit-Trail System</strong></p>
+            <p>Module 3: Temperature &amp; Humidity Monitoring · Simulated sensors saved in SQLite.</p>
+        </div>
+    </footer>
+
+</body>
+</html>

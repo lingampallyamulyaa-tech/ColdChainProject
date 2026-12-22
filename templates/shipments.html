@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shipment Management · Cold-Chain Guard</title>
+
+    <!-- Reuse the same stylesheet as the homepage for a consistent design -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+    <!-- Shared Top Header & Navigation -->
+    <header class="site-header">
+        <div class="container header-inner">
+            <a href="{{ url_for('home') }}" class="brand">
+                <div class="brand-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2L4 5v6c0 5.5 3.4 10.6 8 12 4.6-1.4 8-6.5 8-12V5l-8-3z"/>
+                        <path d="M12 7v10M8 9.5l8 5M16 9.5l-8 5"/>
+                    </svg>
+                </div>
+                <div class="brand-text">
+                    <span class="brand-name">ColdChain Guard</span>
+                    <span class="brand-subtitle">Excursion Detection &amp; Audit-Trail</span>
+                </div>
+            </a>
+
+            <nav class="main-nav" aria-label="Primary navigation">
+                <a href="{{ url_for('home') }}#overview" class="nav-link">Overview</a>
+                <a href="{{ url_for('shipments_page') }}" class="nav-link active">Shipments</a>
+                <a href="{{ url_for('monitoring_page') }}" class="nav-link">Temperature</a>
+                <a href="{{ url_for('excursions_page') }}" class="nav-link">Excursions</a>
+                <a href="{{ url_for('audit_page') }}" class="nav-link">Audit Trail</a>
+                <a href="{{ url_for('reports_page') }}" class="nav-link">Reports</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container main-content">
+
+        <!-- Page Title Banner -->
+        <section class="page-banner">
+            <div>
+                <span class="page-pill">Module 2 · Local SQLite Database</span>
+                <h1>Shipment Management</h1>
+                <p class="page-description">
+                    Register new cold-chain medicine shipments with their permitted temperature limits
+                    and view every shipment stored in your local database.
+                </p>
+            </div>
+            <a href="{{ url_for('home') }}" class="btn btn-secondary">← Back to Homepage</a>
+        </section>
+
+        <!-- Flash Messages (Success or Validation Errors) -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-stack" role="status" aria-live="polite">
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <!-- Add New Shipment Form -->
+        <section class="section" aria-labelledby="add-shipment-heading">
+            <div class="section-header">
+                <div>
+                    <h2 id="add-shipment-heading">Add New Shipment</h2>
+                    <p class="section-subtitle">Fill in the details below and click <strong>Save Shipment</strong> to store it locally.</p>
+                </div>
+            </div>
+
+            <div class="card form-card">
+                <form method="POST" action="{{ url_for('shipments_page') }}" class="shipment-form">
+                    <div class="form-grid">
+
+                        <div class="form-group">
+                            <label for="shipment_id">Shipment ID <span class="req">*</span></label>
+                            <input
+                                type="text"
+                                id="shipment_id"
+                                name="shipment_id"
+                                placeholder="e.g., SHP-2001"
+                                value="{{ form_data.get('shipment_id', '') }}"
+                                required
+                            >
+                        </div>
+
+                        <div class="form-group">
+                            <label for="medicine_name">Medicine Name <span class="req">*</span></label>
+                            <input
+                                type="text"
+                                id="medicine_name"
+                                name="medicine_name"
+                                placeholder="e.g., mRNA Vaccine Batch C"
+                                value="{{ form_data.get('medicine_name', '') }}"
+                                required
+                            >
+                        </div>
+
+                        <div class="form-group">
+                            <label for="source_location">Source Location <span class="req">*</span></label>
+                            <input
+                                type="text"
+                                id="source_location"
+                                name="source_location"
+                                placeholder="e.g., Mumbai Warehouse"
+                                value="{{ form_data.get('source_location', '') }}"
+                                required
+                            >
+                        </div>
+
+                        <div class="form-group">
+                            <label for="destination">Destination <span class="req">*</span></label>
+                            <input
+                                type="text"
+                                id="destination"
+                                name="destination"
+                                placeholder="e.g., Delhi Regional Hub"
+                                value="{{ form_data.get('destination', '') }}"
+                                required
+                            >
+                        </div>
+
+                        <div class="form-group">
+                            <label for="dispatch_date">Dispatch Date <span class="req">*</span></label>
+                            <input
+                                type="date"
+                                id="dispatch_date"
+                                name="dispatch_date"
+                                value="{{ form_data.get('dispatch_date', '') }}"
+                                required
+                            >
+                        </div>
+
+                        <div class="form-group">
+                            <label for="expected_delivery_date">Expected Delivery Date <span class="req">*</span></label>
+                            <input
+                                type="date"
+                                id="expected_delivery_date"
+                                name="expected_delivery_date"
+                                value="{{ form_data.get('expected_delivery_date', '') }}"
+                                required
+                            >
+                        </div>
+
+                        <div class="form-group">
+                            <label for="min_temp">Permitted Min Temperature (°C) <span class="req">*</span></label>
+                            <input
+                                type="number"
+                                step="0.1"
+                                id="min_temp"
+                                name="min_temp"
+                                placeholder="e.g., 2.0"
+                                value="{{ form_data.get('min_temp', '') }}"
+                                required
+                            >
+                        </div>
+
+                        <div class="form-group">
+                            <label for="max_temp">Permitted Max Temperature (°C) <span class="req">*</span></label>
+                            <input
+                                type="number"
+                                step="0.1"
+                                id="max_temp"
+                                name="max_temp"
+                                placeholder="e.g., 8.0"
+                                value="{{ form_data.get('max_temp', '') }}"
+                                required
+                            >
+                        </div>
+
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">Save Shipment</button>
+                        <a href="{{ url_for('shipments_page') }}" class="btn btn-outline">Clear Form</a>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- Saved Shipments Table -->
+        <section class="section" aria-labelledby="saved-shipments-heading">
+            <div class="section-header">
+                <div>
+                    <h2 id="saved-shipments-heading">
+                        All Saved Shipments
+                        <span class="count-badge">{{ shipments | length }}</span>
+                    </h2>
+                    <p class="section-subtitle">Loaded directly from your local SQLite database (<code>coldchain.db</code>).</p>
+                </div>
+            </div>
+
+            <div class="card table-card">
+                {% if shipments %}
+                    <div class="table-wrapper">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Shipment ID</th>
+                                    <th>Medicine Name</th>
+                                    <th>Route</th>
+                                    <th>Dispatch Date</th>
+                                    <th>Expected Delivery</th>
+                                    <th>Permitted Temp Range</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for s in shipments %}
+                                <tr>
+                                    <td class="mono fw-semibold">{{ s.shipment_id }}</td>
+                                    <td>{{ s.medicine_name }}</td>
+                                    <td>{{ s.source_location }} → {{ s.destination }}</td>
+                                    <td class="mono">{{ s.dispatch_date }}</td>
+                                    <td class="mono">{{ s.expected_delivery_date }}</td>
+                                    <td class="mono fw-semibold">{{ "%.1f"|format(s.min_temp) }}°C – {{ "%.1f"|format(s.max_temp) }}°C</td>
+                                    <td>
+                                        <span class="status-badge {{ 'status-excursion' if s.status == 'Excursion' else 'status-normal' }}">{{ s.status }}</span>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="empty-state">
+                        <p class="empty-title">No shipments saved yet</p>
+                        <p class="empty-subtitle">Use the <strong>Add New Shipment</strong> form above to save your first shipment into the local database.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="site-footer">
+        <div class="container footer-inner">
+            <p><strong>Cold-Chain Excursion Detection &amp; Regulatory Audit-Trail System</strong></p>
+            <p>Module 2: Shipment Management · Stored locally in SQLite (<code>coldchain.db</code>).</p>
+        </div>
+    </footer>
+
+</body>
+</html>

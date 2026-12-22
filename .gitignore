@@ -1,0 +1,15 @@
+# Never commit secrets or local environment files
+.env
+.env.*
+!.env.example
+
+# Python cache files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+venv/
+.venv/
+
+# Note: coldchain.db is kept locally on your machine as your SQLite database
